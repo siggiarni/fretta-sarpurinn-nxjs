@@ -21,4 +21,5 @@ export const feeds: Feed[] = [
   { name: "FÍB", url: "https://fibfrettir.is/feed/", slug: "fibfrettir" },
   { name: "Mannlíf", url: "https://mannlif.is/rss/", slug: "mannlif" },
   { name: "Gímaldið", url: "https://gimaldid.is/feed/", slug: "gimaldid" },
+  { name: "Hagstofan", url: "https://hagstofa.is/rss/allt/", slug: "hagstofan" },
 ];

@@ -161,6 +161,9 @@ body {
 .badge.gimaldid {
   --badge-bg-color: #f75426;
 }
+.badge.hagstofan {
+  --badge-bg-color: #005a8c;
+}
 
 /* Errors */
 
