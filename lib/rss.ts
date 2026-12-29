@@ -80,7 +80,8 @@ async function fetchWithRetry(url: string): Promise<Response> {
   }
 }
 
-async function fetchFeed(feed: Feed): Promise<Article[]> {
+/** Exported for the live feed check (lib/feeds.live.test.ts). */
+export async function fetchFeed(feed: Feed): Promise<Article[]> {
   const res = await fetchWithRetry(feed.url);
   if (!res.ok) {
     throw new Error(`${feed.name}: HTTP ${res.status}`);
