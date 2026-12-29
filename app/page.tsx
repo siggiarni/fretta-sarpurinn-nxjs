@@ -33,6 +33,7 @@ export default async function Home() {
                     <a
                       className="item__link"
                       href={article.link}
+                      lang={article.lang}
                       target="_blank"
                       rel="noopener noreferrer"
                     >

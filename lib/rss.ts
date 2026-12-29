@@ -7,10 +7,19 @@ export type Article = {
   link: string;
   source: string;
   slug: string;
+  /** Language of the article, if it differs from the page (Icelandic). */
+  lang?: string;
   date: string | null;
 };
 
+/** Refresh the feeds in the background when the cached list is older than this. */
 const REVALIDATE_SECONDS = 600;
+/**
+ * After this long without a visit, the next visitor waits for fresh feeds
+ * instead of being served the old list. Must be longer than REVALIDATE_SECONDS
+ * and at least 5 minutes, or the page is no longer prerendered.
+ */
+const EXPIRE_SECONDS = 3600;
 /**
  * Newest articles taken from each feed. There is no overall cap, so every
  * source always appears and the page holds at most feeds × this many items.
@@ -93,10 +102,13 @@ export async function fetchFeed(feed: Feed): Promise<Article[]> {
     const link = safeLink(item.link, feed.url);
     if (!link) continue;
     articles.push({
-      title: item.title?.trim() || link,
+      // Usually a string, but the parser returns an object for an empty
+      // title with attributes, like <title lang="is"></title>.
+      title: (typeof item.title === "string" ? item.title.trim() : "") || link,
       link,
       source: feed.name,
       slug: feed.slug,
+      ...(feed.lang && { lang: feed.lang }),
       date: item.isoDate ?? null,
     });
   }
@@ -106,7 +118,7 @@ export async function fetchFeed(feed: Feed): Promise<Article[]> {
 
 export async function getArticles(): Promise<{ articles: Article[]; failed: string[] }> {
   "use cache";
-  cacheLife({ revalidate: REVALIDATE_SECONDS });
+  cacheLife({ revalidate: REVALIDATE_SECONDS, expire: EXPIRE_SECONDS });
 
   const results = await Promise.allSettled(feeds.map(fetchFeed));
 

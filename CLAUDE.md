@@ -22,7 +22,7 @@ not the tests.
 
 ## Layout
 
-- `lib/feeds.ts` — the feed list (`name`, `url`, `slug`)
+- `lib/feeds.ts` — the feed list (`name`, `url`, `slug`, optional `lang`)
 - `lib/rss.ts` — fetch, retry, parse, filter, de-duplicate, merge and cache
 - `lib/format-date.ts` — `dd.MM.yyyy HH:mm` in Icelandic time
 - `app/page.tsx` — the page (async Server Component)
@@ -38,6 +38,8 @@ not the tests.
    still work; test before giving up, but see "Feed etiquette" below.
 2. Add `{ name, url, slug }` to `lib/feeds.ts`. The slug is a lowercase ASCII
    CSS class name (e.g. `baendabladid` for Bændablaðið).
+   If the headlines aren't in Icelandic, also set `lang` (e.g. `lang: "en"`,
+   as for Grapevine) so screen readers pronounce them correctly.
 3. Add `.badge.<slug> { --badge-bg-color: #...; }` in `app/globals.css`. Text is
    white by default; check contrast is at least 4.5:1, or set
    `--badge-color: #000;` for light backgrounds.
@@ -51,7 +53,12 @@ not the tests.
 - Links are resolved against the feed URL; only `http(s)` links are kept.
 - Duplicate links are removed within each feed and across feeds (newest copy wins).
 - A failed feed is listed in the error box on the page; the others still show.
-- Results are cached with `"use cache"` + `cacheLife({ revalidate: 600 })`.
+- Results are cached with `"use cache"` +
+  `cacheLife({ revalidate: 600, expire: 3600 })`: after 10 minutes the list is
+  refreshed in the background while visitors still get the cached copy; after
+  an hour without visits, the next visitor waits for fresh feeds. Without
+  `expire` the cache never expires, so a quiet site could serve a stale list.
+  `expire` must stay at least 5 minutes, or the page stops being prerendered.
 
 ## Next.js gotchas
 

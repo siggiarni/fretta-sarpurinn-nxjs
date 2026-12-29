@@ -140,6 +140,41 @@ describe("articles", () => {
     expect(articles.map((a) => a.title)).toEqual(["https://a.example/1", "https://a.example/2"]);
   });
 
+  it("handles an empty title with attributes without losing the feed", async () => {
+    setFeeds(feedA);
+    // The parser returns these titles as objects rather than strings.
+    const xml =
+      '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>T</title>' +
+      '<item><title lang="is"></title><link>https://a.example/1</link></item>' +
+      '<item><title type="html"/><link>https://a.example/2</link></item>' +
+      "<item><title>Normal</title><link>https://a.example/3</link></item>" +
+      "</channel></rss>";
+    serve({ [feedA.url]: [() => ok(xml)] });
+
+    const { articles, failed } = await load();
+
+    expect(failed).toEqual([]);
+    expect(articles.map((a) => a.title).sort()).toEqual([
+      "Normal",
+      "https://a.example/1",
+      "https://a.example/2",
+    ]);
+  });
+
+  it("tags articles with the feed's language when it has one", async () => {
+    const english: Feed = { ...feedB, lang: "en" };
+    setFeeds(feedA, english);
+    serve({
+      [feedA.url]: [() => ok(rss([{ title: "Frétt", link: "https://a.example/1", date: "2026-12-01T10:00:00Z" }]))],
+      [english.url]: [() => ok(rss([{ title: "News", link: "https://b.example/1", date: "2026-12-01T09:00:00Z" }]))],
+    });
+
+    const { articles } = await load();
+
+    expect(articles[0]).not.toHaveProperty("lang");
+    expect(articles[1].lang).toBe("en");
+  });
+
   it("keeps the 10 newest articles from each feed", async () => {
     setFeeds(feedA, feedB);
     const many = (host: string) =>
