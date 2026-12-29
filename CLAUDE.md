@@ -48,8 +48,9 @@ not the tests.
 ## How the feed fetching works (lib/rss.ts)
 
 - 10 newest articles per feed (`MAX_PER_FEED`), no overall cap.
-- 10 s timeout per request; one retry after 1 s on a 5xx, timeout or network
-  error. 4xx errors are not retried.
+- 10 s timeout per attempt, covering headers and body; one retry after 1 s on
+  a 5xx, timeout or network error, including a failure while the body
+  downloads. 4xx errors are not retried.
 - Links are resolved against the feed URL; only `http(s)` links are kept.
 - Duplicate links are removed within each feed and across feeds (newest copy wins).
 - A failed feed is listed in the error box on the page; the others still show.

@@ -30,6 +30,10 @@ const ok = (body: string) => new Response(body, { status: 200 });
 const status = (code: number) => new Response("error", { status: code });
 const timeout = () => Promise.reject(new DOMException("timed out", "TimeoutError"));
 
+/** A 200 response whose body fails while being read, after the headers arrived. */
+const brokenBody = (err: Error) =>
+  new Response(new ReadableStream({ start: (controller) => controller.error(err) }), { status: 200 });
+
 type Handler = () => Response | Promise<Response>;
 
 /**
@@ -313,6 +317,32 @@ describe("fetching", () => {
 
     expect(calls[feedA.url]).toBe(2);
     expect(failed).toEqual([]);
+  });
+
+  it("retries once when the body stalls after the headers and recovers", async () => {
+    setFeeds(feedA);
+    const { calls } = serve({
+      [feedA.url]: [
+        () => brokenBody(new DOMException("timed out", "TimeoutError")),
+        () => ok(rss([{ title: "Back", link: "https://a.example/1", date: "2026-12-01T10:00:00Z" }])),
+      ],
+    });
+
+    const { articles, failed } = await load();
+
+    expect(calls[feedA.url]).toBe(2);
+    expect(failed).toEqual([]);
+    expect(articles.map((a) => a.title)).toEqual(["Back"]);
+  });
+
+  it("gives up when the body fails on both attempts", async () => {
+    setFeeds(feedA);
+    const { calls } = serve({ [feedA.url]: [() => brokenBody(new TypeError("terminated"))] });
+
+    const { failed } = await load();
+
+    expect(calls[feedA.url]).toBe(2);
+    expect(failed).toEqual(["Feed A"]);
   });
 
   it("gives up after two server errors", async () => {

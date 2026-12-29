@@ -65,11 +65,13 @@ function uniqueByLink(articles: Article[]): Article[] {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Fetch a feed, retrying once on a server error (5xx), timeout or network
- * failure — the kind of blip a busy host recovers from. Client errors (4xx)
- * are returned as-is, since retrying won't change them.
+ * Download a feed's text, retrying once on a server error (5xx), timeout or
+ * network failure, including one that happens while the body downloads — the
+ * kind of blip a busy host recovers from. Each attempt has its own timeout
+ * covering both the headers and the body. Client errors (4xx) are returned
+ * as-is, since retrying won't change them.
  */
-async function fetchWithRetry(url: string): Promise<Response> {
+async function fetchFeedText(url: string): Promise<{ status: number; ok: boolean; text: string }> {
   for (let attempt = 1; ; attempt++) {
     const isLastAttempt = attempt >= MAX_ATTEMPTS;
     try {
@@ -80,8 +82,11 @@ async function fetchWithRetry(url: string): Promise<Response> {
         },
         signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
       });
-      if (res.status < 500 || isLastAttempt) return res;
-      await res.body?.cancel();
+      if (res.status >= 500 && !isLastAttempt) {
+        await res.body?.cancel();
+      } else {
+        return { status: res.status, ok: res.ok, text: await res.text() };
+      }
     } catch (err) {
       if (isLastAttempt) throw err;
     }
@@ -91,11 +96,11 @@ async function fetchWithRetry(url: string): Promise<Response> {
 
 /** Exported for the live feed check (lib/feeds.live.test.ts). */
 export async function fetchFeed(feed: Feed): Promise<Article[]> {
-  const res = await fetchWithRetry(feed.url);
-  if (!res.ok) {
-    throw new Error(`${feed.name}: HTTP ${res.status}`);
+  const { ok, status, text } = await fetchFeedText(feed.url);
+  if (!ok) {
+    throw new Error(`${feed.name}: HTTP ${status}`);
   }
-  const parsed = await parser.parseString(await res.text());
+  const parsed = await parser.parseString(text);
 
   const articles: Article[] = [];
   for (const item of parsed.items) {
