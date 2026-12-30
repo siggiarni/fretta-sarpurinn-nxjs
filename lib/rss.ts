@@ -14,8 +14,12 @@ export type Article = {
 
 /** Refresh the feeds in the background when the cached list is older than this. */
 const REVALIDATE_SECONDS = 600;
-/** Same, but when a feed failed: try again sooner so its articles return quickly. */
-const REVALIDATE_AFTER_FAILURE_SECONDS = 120;
+/**
+ * Same, but when a feed had a temporary failure: refresh sooner so its articles
+ * return quickly. Every feed is refetched, so lasting failures (4xx, not a
+ * feed) don't use this; they would keep polling all the sites this often.
+ */
+const REVALIDATE_AFTER_TRANSIENT_FAILURE_SECONDS = 120;
 /**
  * After this long without a visit, the next visitor waits for fresh feeds
  * instead of being served the old list. Must be longer than REVALIDATE_SECONDS
@@ -64,6 +68,9 @@ function uniqueByLink(articles: Article[]): Article[] {
   return articles.filter((a) => !seen.has(a.link) && seen.add(a.link));
 }
 
+/** A failure likely to pass by itself: a server error (5xx), timeout or network failure. */
+class TransientFeedError extends Error {}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -71,7 +78,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * network failure, including one that happens while the body downloads — the
  * kind of blip a busy host recovers from. Each attempt has its own timeout
  * covering both the headers and the body. Client errors (4xx) are returned
- * as-is, since retrying won't change them.
+ * as-is, since retrying won't change them. Throws a TransientFeedError if the
+ * last attempt times out or hits a network failure.
  */
 async function fetchFeedText(url: string): Promise<{ status: number; ok: boolean; text: string }> {
   for (let attempt = 1; ; attempt++) {
@@ -90,7 +98,7 @@ async function fetchFeedText(url: string): Promise<{ status: number; ok: boolean
         return { status: res.status, ok: res.ok, text: await res.text() };
       }
     } catch (err) {
-      if (isLastAttempt) throw err;
+      if (isLastAttempt) throw new TransientFeedError(`${url}: ${err}`, { cause: err });
     }
     await sleep(RETRY_DELAY_MS);
   }
@@ -100,7 +108,8 @@ async function fetchFeedText(url: string): Promise<{ status: number; ok: boolean
 export async function fetchFeed(feed: Feed): Promise<Article[]> {
   const { ok, status, text } = await fetchFeedText(feed.url);
   if (!ok) {
-    throw new Error(`${feed.name}: HTTP ${status}`);
+    const message = `${feed.name}: HTTP ${status}`;
+    throw status >= 500 ? new TransientFeedError(message) : new Error(message);
   }
   const parsed = await parser.parseString(text);
 
@@ -129,6 +138,7 @@ export async function getArticles(): Promise<{ articles: Article[]; failed: stri
 
   const articles: Article[] = [];
   const failed: string[] = [];
+  let hasTransientFailure = false;
 
   results.forEach((result, i) => {
     if (result.status === "fulfilled") {
@@ -136,11 +146,12 @@ export async function getArticles(): Promise<{ articles: Article[]; failed: stri
     } else {
       console.error(`Failed to load feed ${feeds[i].name}:`, result.reason);
       failed.push(feeds[i].name);
+      if (result.reason instanceof TransientFeedError) hasTransientFailure = true;
     }
   });
 
   cacheLife({
-    revalidate: failed.length > 0 ? REVALIDATE_AFTER_FAILURE_SECONDS : REVALIDATE_SECONDS,
+    revalidate: hasTransientFailure ? REVALIDATE_AFTER_TRANSIENT_FAILURE_SECONDS : REVALIDATE_SECONDS,
     expire: EXPIRE_SECONDS,
   });
 

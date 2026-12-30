@@ -392,13 +392,32 @@ describe("caching", () => {
     expect(cacheLife.mock.calls).toEqual([[{ revalidate: 600, expire: 3600 }]]);
   });
 
-  it("refreshes after 2 minutes when a feed failed", async () => {
+  it.each<[string, Handler]>([
+    ["a server error", () => status(503)],
+    ["a timeout", timeout],
+    ["a network error", () => Promise.reject(new TypeError("fetch failed"))],
+    ["a body that fails to download", () => brokenBody(new TypeError("terminated"))],
+  ])("refreshes after 2 minutes when a feed failed with %s", async (_, handler) => {
     setFeeds(feedA, feedB);
-    serve({ [feedA.url]: [() => status(404)], [feedB.url]: [() => ok(rss([]))] });
+    serve({ [feedA.url]: [handler], [feedB.url]: [() => ok(rss([]))] });
 
     await load();
 
     expect(cacheLife.mock.calls).toEqual([[{ revalidate: 120, expire: 3600 }]]);
+  });
+
+  it.each<[string, Handler]>([
+    ["is blocked (403)", () => status(403)],
+    ["has moved (404)", () => status(404)],
+    ["isn't a feed", () => ok("<html><body>Not a feed</body></html>")],
+  ])("still refreshes after 10 minutes when a feed %s", async (_, handler) => {
+    setFeeds(feedA, feedB);
+    serve({ [feedA.url]: [handler], [feedB.url]: [() => ok(rss([]))] });
+
+    const { failed } = await load();
+
+    expect(failed).toEqual(["Feed A"]);
+    expect(cacheLife.mock.calls).toEqual([[{ revalidate: 600, expire: 3600 }]]);
   });
 });
 

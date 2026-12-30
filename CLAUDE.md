@@ -60,8 +60,10 @@ not the tests.
   an hour without visits, the next visitor waits for fresh feeds. Without
   `expire` the cache never expires, so a quiet site could serve a stale list.
   `expire` must stay at least 5 minutes, or the page stops being prerendered.
-- If any feed failed, `revalidate` is 120 instead of 600, so the failed feed is
-  tried again after 2 minutes.
+- If a feed failed with a 5xx, timeout or network error, `revalidate` is 120
+  instead of 600, so all feeds are fetched again after 2 minutes. Lasting
+  failures (4xx, or a response that isn't a feed) keep the normal 600, so one
+  broken feed doesn't make the app poll every site more often.
 
 ## Next.js gotchas
 
