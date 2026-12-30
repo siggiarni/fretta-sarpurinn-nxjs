@@ -14,6 +14,8 @@ export type Article = {
 
 /** Refresh the feeds in the background when the cached list is older than this. */
 const REVALIDATE_SECONDS = 600;
+/** Same, but when a feed failed: try again sooner so its articles return quickly. */
+const REVALIDATE_AFTER_FAILURE_SECONDS = 120;
 /**
  * After this long without a visit, the next visitor waits for fresh feeds
  * instead of being served the old list. Must be longer than REVALIDATE_SECONDS
@@ -123,8 +125,6 @@ export async function fetchFeed(feed: Feed): Promise<Article[]> {
 
 export async function getArticles(): Promise<{ articles: Article[]; failed: string[] }> {
   "use cache";
-  cacheLife({ revalidate: REVALIDATE_SECONDS, expire: EXPIRE_SECONDS });
-
   const results = await Promise.allSettled(feeds.map(fetchFeed));
 
   const articles: Article[] = [];
@@ -137,6 +137,11 @@ export async function getArticles(): Promise<{ articles: Article[]; failed: stri
       console.error(`Failed to load feed ${feeds[i].name}:`, result.reason);
       failed.push(feeds[i].name);
     }
+  });
+
+  cacheLife({
+    revalidate: failed.length > 0 ? REVALIDATE_AFTER_FAILURE_SECONDS : REVALIDATE_SECONDS,
+    expire: EXPIRE_SECONDS,
   });
 
   // Drop links shared across feeds (keeping the newest copy) so each story

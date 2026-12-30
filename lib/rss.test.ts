@@ -4,8 +4,9 @@ import type { Feed } from "./feeds";
 // The feed list each test uses, swapped in place of the real one.
 const mock = vi.hoisted(() => ({ feeds: [] as Feed[] }));
 vi.mock("./feeds", () => ({ feeds: mock.feeds }));
-// cacheLife only works inside a Next.js render; here it does nothing.
-vi.mock("next/cache", () => ({ cacheLife: () => {} }));
+// cacheLife only works inside a Next.js render; here it only records its calls.
+const cacheLife = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ cacheLife }));
 
 import { getArticles } from "./rss";
 
@@ -68,6 +69,7 @@ async function load() {
 }
 
 beforeEach(() => {
+  cacheLife.mockClear();
   vi.useFakeTimers();
   // Failed feeds are logged; keep the test output clean.
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -377,6 +379,26 @@ describe("fetching", () => {
 
     expect(calls[feedA.url]).toBe(1);
     expect(failed).toEqual(["Feed A"]);
+  });
+});
+
+describe("caching", () => {
+  it("refreshes after 10 minutes when every feed loaded", async () => {
+    setFeeds(feedA);
+    serve({ [feedA.url]: [() => ok(rss([]))] });
+
+    await load();
+
+    expect(cacheLife.mock.calls).toEqual([[{ revalidate: 600, expire: 3600 }]]);
+  });
+
+  it("refreshes after 2 minutes when a feed failed", async () => {
+    setFeeds(feedA, feedB);
+    serve({ [feedA.url]: [() => status(404)], [feedB.url]: [() => ok(rss([]))] });
+
+    await load();
+
+    expect(cacheLife.mock.calls).toEqual([[{ revalidate: 120, expire: 3600 }]]);
   });
 });
 
