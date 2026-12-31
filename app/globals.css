@@ -43,6 +43,14 @@ body {
   color: light-dark(black, white);
 }
 
+/*
+ * The list is added after the message when it arrives (see app/route.tsx).
+ * Not :last-child, which browsers don't match while the page is still loading.
+ */
+.loading:has(+ *) {
+  display: none;
+}
+
 /* Article list */
 
 .feeds {

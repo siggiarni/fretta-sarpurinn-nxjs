@@ -132,10 +132,24 @@ export async function fetchFeed(feed: Feed): Promise<Article[]> {
   return uniqueByLink(articles.sort(byNewest)).slice(0, MAX_PER_FEED);
 }
 
-export async function getArticles(): Promise<{ articles: Article[]; failed: string[] }> {
+export type ArticleList = {
+  articles: Article[];
+  /** Names of the feeds that couldn't be loaded. */
+  failed: string[];
+  /** When the feeds were fetched (ms since epoch). */
+  fetchedAt: number;
+  /** Seconds after fetchedAt until the list should be refreshed in the background. */
+  revalidate: number;
+  /** Seconds after fetchedAt until the list must not be shown any more. */
+  expire: number;
+};
+
+export async function getArticles(): Promise<ArticleList> {
   // "remote" shares the list between Vercel's server instances; plain
   // "use cache" is per instance, so most visits would refetch every feed.
   "use cache: remote";
+  // Taken before fetching, so the list's age is never underestimated.
+  const fetchedAt = Date.now();
   const results = await Promise.allSettled(feeds.map(fetchFeed));
 
   const articles: Article[] = [];
@@ -152,12 +166,18 @@ export async function getArticles(): Promise<{ articles: Article[]; failed: stri
     }
   });
 
-  cacheLife({
-    revalidate: hasTransientFailure ? REVALIDATE_AFTER_TRANSIENT_FAILURE_SECONDS : REVALIDATE_SECONDS,
-    expire: EXPIRE_SECONDS,
-  });
+  const revalidate = hasTransientFailure
+    ? REVALIDATE_AFTER_TRANSIENT_FAILURE_SECONDS
+    : REVALIDATE_SECONDS;
+  cacheLife({ revalidate, expire: EXPIRE_SECONDS });
 
   // Drop links shared across feeds (keeping the newest copy) so each story
   // shows once and list keys stay unique.
-  return { articles: uniqueByLink(articles.sort(byNewest)), failed };
+  return {
+    articles: uniqueByLink(articles.sort(byNewest)),
+    failed,
+    fetchedAt,
+    revalidate,
+    expire: EXPIRE_SECONDS,
+  };
 }

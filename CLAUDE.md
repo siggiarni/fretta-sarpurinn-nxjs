@@ -25,8 +25,10 @@ not the tests.
 - `lib/feeds.ts` — the feed list (`name`, `url`, `slug`, optional `lang`)
 - `lib/rss.ts` — fetch, retry, parse, filter, de-duplicate, merge and cache
 - `lib/format-date.ts` — `dd.MM.yyyy HH:mm` in Icelandic time
-- `app/page.tsx` — the page: a prerendered header, and the list streamed in at request time
-- `app/globals.css` — all styles, including the per-source badge colors
+- `lib/cdn-cache.ts` — how long Vercel's CDN may keep the page
+- `app/route.tsx` — the page, sent as plain HTML with inline CSS and no JavaScript
+- `app/article-list.tsx` — the error box and the news list
+- `app/globals.css` — all styles, including the per-source badge colors; inlined by `app/route.tsx`
 - `app/icon.svg`, `app/apple-icon.png` — favicon and Apple touch icon
 - `app/rss-icon.tsx` — header icon, an inline copy of the RSS symbol using `currentColor`
 - `*.test.ts` next to the code; `*.live.test.ts` runs only with `npm run test:feeds`
@@ -60,10 +62,15 @@ not the tests.
   shows the latest news without a reload. A visit when the list is 4-5 minutes
   old gets the cached copy and refreshes it in the background. Feeds are only
   fetched when someone visits. `expire` must be longer than `revalidate`.
-- The list is rendered at request time (`connection()` inside `<Suspense>`), not
-  prerendered. When a prerendered page expires, Vercel serves the copy built at
-  deploy time first, so visitors saw old news. `next start` doesn't do this;
-  check caching changes on a Vercel deploy.
+- The page is rendered at request time (`connection()`), not prerendered.
+  When a prerendered page expires, Vercel serves the copy built at deploy time
+  first, so visitors saw old news. `next start` doesn't do this; check caching
+  changes on a Vercel deploy.
+- Vercel's CDN keeps the finished page for the rest of the list's lifetime
+  (`Vercel-CDN-Cache-Control`), so the 5-minute limit still holds.
+- If the list isn't ready within 200 ms (feeds are being fetched), the header and
+  a loading message are sent first and the list follows in the same response.
+  That response isn't kept in the CDN.
 - If a feed failed with a 5xx, timeout or network error, `revalidate` is 120
   instead of 240, so all feeds are fetched again after 2 minutes. Lasting
   failures (4xx, or a response that isn't a feed) keep the normal 240, so one
@@ -76,6 +83,9 @@ in `node_modules/next/dist/docs/` before writing Next.js code).
 
 - Route segment `export const revalidate` breaks the build under
   `cacheComponents`. Use `"use cache"` and `cacheLife` instead.
+- The page is a route handler, not `page.tsx`, because a page always ships
+  React's JavaScript, which this site doesn't need. Client components therefore
+  don't work on it, and metadata tags are written by hand in `app/route.tsx`.
 - Icons use the file conventions: `favicon` must be `.ico`, so an SVG favicon is
   `app/icon.svg`. Other files in `app/` are not served.
 - If the RSS icon changes, update both `app/icon.svg` and the path in
