@@ -13,7 +13,7 @@ export type Article = {
 };
 
 /** Refresh the feeds in the background when the cached list is older than this. */
-const REVALIDATE_SECONDS = 600;
+const REVALIDATE_SECONDS = 240;
 /**
  * Same, but when a feed had a temporary failure: refresh sooner so its articles
  * return quickly. Every feed is refetched, so lasting failures (4xx, not a
@@ -21,11 +21,12 @@ const REVALIDATE_SECONDS = 600;
  */
 const REVALIDATE_AFTER_TRANSIENT_FAILURE_SECONDS = 120;
 /**
- * After this long without a visit, the next visitor waits for fresh feeds
- * instead of being served the old list. Must be longer than REVALIDATE_SECONDS
- * and at least 5 minutes, or the page is no longer prerendered.
+ * Never serve a list older than this: the next visitor waits for fresh feeds
+ * instead, so opening the site shows the latest news without a reload. Must be
+ * longer than REVALIDATE_SECONDS. 5 minutes is the minimum; below that the page
+ * is no longer prerendered.
  */
-const EXPIRE_SECONDS = 3600;
+const EXPIRE_SECONDS = 300;
 /**
  * Newest articles taken from each feed. There is no overall cap, so every
  * source always appears and the page holds at most feeds × this many items.

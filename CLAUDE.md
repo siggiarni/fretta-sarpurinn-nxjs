@@ -55,14 +55,15 @@ not the tests.
 - Duplicate links are removed within each feed and across feeds (newest copy wins).
 - A failed feed is listed in the error box on the page; the others still show.
 - Results are cached with `"use cache"` +
-  `cacheLife({ revalidate: 600, expire: 3600 })`: after 10 minutes the list is
-  refreshed in the background while visitors still get the cached copy; after
-  an hour without visits, the next visitor waits for fresh feeds. Without
-  `expire` the cache never expires, so a quiet site could serve a stale list.
-  `expire` must stay at least 5 minutes, or the page stops being prerendered.
+  `cacheLife({ revalidate: 240, expire: 300 })`: a list older than 5 minutes is
+  never served; the next visitor waits for fresh feeds, so opening the site
+  shows the latest news without a reload. A visit when the list is 4-5 minutes
+  old gets the cached copy and refreshes it in the background. Feeds are only
+  fetched when someone visits. `expire` must stay at least 5 minutes, or the
+  page stops being prerendered, and must be longer than `revalidate`.
 - If a feed failed with a 5xx, timeout or network error, `revalidate` is 120
-  instead of 600, so all feeds are fetched again after 2 minutes. Lasting
-  failures (4xx, or a response that isn't a feed) keep the normal 600, so one
+  instead of 240, so all feeds are fetched again after 2 minutes. Lasting
+  failures (4xx, or a response that isn't a feed) keep the normal 240, so one
   broken feed doesn't make the app poll every site more often.
 
 ## Next.js gotchas
