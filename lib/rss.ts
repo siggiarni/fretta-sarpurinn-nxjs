@@ -23,8 +23,7 @@ const REVALIDATE_AFTER_TRANSIENT_FAILURE_SECONDS = 120;
 /**
  * Never serve a list older than this: the next visitor waits for fresh feeds
  * instead, so opening the site shows the latest news without a reload. Must be
- * longer than REVALIDATE_SECONDS. 5 minutes is the minimum; below that the page
- * is no longer prerendered.
+ * longer than REVALIDATE_SECONDS.
  */
 const EXPIRE_SECONDS = 300;
 /**
@@ -134,7 +133,9 @@ export async function fetchFeed(feed: Feed): Promise<Article[]> {
 }
 
 export async function getArticles(): Promise<{ articles: Article[]; failed: string[] }> {
-  "use cache";
+  // "remote" shares the list between Vercel's server instances; plain
+  // "use cache" is per instance, so most visits would refetch every feed.
+  "use cache: remote";
   const results = await Promise.allSettled(feeds.map(fetchFeed));
 
   const articles: Article[] = [];

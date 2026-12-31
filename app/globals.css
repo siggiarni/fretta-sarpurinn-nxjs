@@ -36,6 +36,13 @@ body {
   margin-inline-end: 0.25em;
 }
 
+/* Shown while the article list loads */
+
+.loading {
+  text-align: center;
+  color: light-dark(black, white);
+}
+
 /* Article list */
 
 .feeds {

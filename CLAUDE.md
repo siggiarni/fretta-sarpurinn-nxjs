@@ -25,7 +25,7 @@ not the tests.
 - `lib/feeds.ts` — the feed list (`name`, `url`, `slug`, optional `lang`)
 - `lib/rss.ts` — fetch, retry, parse, filter, de-duplicate, merge and cache
 - `lib/format-date.ts` — `dd.MM.yyyy HH:mm` in Icelandic time
-- `app/page.tsx` — the page (async Server Component)
+- `app/page.tsx` — the page: a prerendered header, and the list streamed in at request time
 - `app/globals.css` — all styles, including the per-source badge colors
 - `app/icon.svg`, `app/apple-icon.png` — favicon and Apple touch icon
 - `app/rss-icon.tsx` — header icon, an inline copy of the RSS symbol using `currentColor`
@@ -54,13 +54,16 @@ not the tests.
 - Links are resolved against the feed URL; only `http(s)` links are kept.
 - Duplicate links are removed within each feed and across feeds (newest copy wins).
 - A failed feed is listed in the error box on the page; the others still show.
-- Results are cached with `"use cache"` +
+- Results are cached with `"use cache: remote"` (shared between server instances) +
   `cacheLife({ revalidate: 240, expire: 300 })`: a list older than 5 minutes is
   never served; the next visitor waits for fresh feeds, so opening the site
   shows the latest news without a reload. A visit when the list is 4-5 minutes
   old gets the cached copy and refreshes it in the background. Feeds are only
-  fetched when someone visits. `expire` must stay at least 5 minutes, or the
-  page stops being prerendered, and must be longer than `revalidate`.
+  fetched when someone visits. `expire` must be longer than `revalidate`.
+- The list is rendered at request time (`connection()` inside `<Suspense>`), not
+  prerendered. When a prerendered page expires, Vercel serves the copy built at
+  deploy time first, so visitors saw old news. `next start` doesn't do this;
+  check caching changes on a Vercel deploy.
 - If a feed failed with a 5xx, timeout or network error, `revalidate` is 120
   instead of 240, so all feeds are fetched again after 2 minutes. Lasting
   failures (4xx, or a response that isn't a feed) keep the normal 240, so one
