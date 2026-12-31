@@ -39,8 +39,37 @@ body {
 /* Shown while the article list loads */
 
 .loading {
+  margin-block: 3rem;
+  font-size: 1.2em;
+  font-weight: 600;
   text-align: center;
   color: light-dark(black, white);
+}
+
+/* Spinner above the text */
+.loading::before {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0 auto 1rem;
+  box-sizing: border-box;
+  border: 0.3rem solid light-dark(#ddd, #444);
+  border-top-color: light-dark(blue, #98b4ff);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading::before {
+    animation: none;
+  }
 }
 
 /*

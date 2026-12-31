@@ -15,6 +15,22 @@ import { RssIcon } from "./rss-icon";
 /** How long to wait for the list before sending the header and a loading message. */
 const LOADING_AFTER_MS = 200;
 
+/**
+ * Safari shows nothing until a page that is still loading has about 200
+ * characters of text, so without this the message would never be seen there.
+ * Zero-width spaces count, but take no room.
+ */
+const SAFARI_PAINT_FILLER = "\u200b".repeat(300);
+
+function Loading() {
+  return (
+    <p className="loading" role="status">
+      Sæki fréttir…
+      <span aria-hidden="true">{SAFARI_PAINT_FILLER}</span>
+    </p>
+  );
+}
+
 const css = readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "")
   .replace(/\s+/g, " ");
@@ -76,7 +92,7 @@ export async function GET() {
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (text: string) => controller.enqueue(encoder.encode(text));
-      send(top + html(<p className="loading">Sæki nýjustu fréttir…</p>));
+      send(top + html(<Loading />));
       try {
         send(html(<ArticleList {...await listPromise} />) + bottom);
         controller.close();
